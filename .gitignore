@@ -1,0 +1,21 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Dataset mentah (terlalu besar untuk Git)
+License-Plate-Indonesia.v2i.yolov8/
+License-Plate-Indonesia.v2i.yolov8.zip
+*.zip
+
+# Model pretrained bawaan (otomatis diunduh Ultralytics)
+yolov8n.pt
+
+# File hasil training lokal & sementara
+runs/
+*.log
+.DS_Store
+Thumbs.db

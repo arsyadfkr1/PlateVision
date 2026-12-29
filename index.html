@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlateVision — Deteksi &amp; Pengenalan Plat Nomor Indonesia (YOLOv8 + EasyOCR)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=8" />
+</head>
+<body>
+  <header class="navbar no-print">
+    <a href="#" class="brand" id="nav-brand">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="8" fill="#0F4C81" />
+          <rect x="5" y="10" width="22" height="12" rx="3" stroke="white" stroke-width="2" />
+          <path d="M9 16H23" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </span>
+      <span class="brand-name">PlateVision</span>
+    </a>
+
+    <nav class="nav-links" id="nav-links" aria-label="Navigasi Utama">
+      <button class="nav-link active" data-nav="home">Beranda</button>
+      <button class="nav-link" data-nav="image">Deteksi Foto</button>
+      <button class="nav-link" data-nav="video">Deteksi Video</button>
+      <button class="nav-link" data-nav="camera">Live Kamera</button>
+      <button class="nav-link" data-nav="eval">Evaluasi</button>
+      <button class="nav-link" data-nav="history">Riwayat Log</button>
+    </nav>
+
+    <div class="nav-actions">
+      <button class="btn-theme" id="btn-theme-toggle" type="button" title="Ganti Tema Terang / Gelap" aria-label="Ganti Tema">
+        <span id="theme-icon"></span>
+      </button>
+
+      <div class="model-popover-wrap">
+        <button class="pill pill-blue model-pill-btn" id="model-status-pill" type="button" aria-expanded="false" aria-controls="model-popover">
+          Memeriksa Model...
+        </button>
+        <div class="model-popover hidden" id="model-popover" role="region" aria-label="Informasi Model AI">
+          <div class="popover-head">
+            <strong>Status Mesin ANPR</strong>
+            <span class="pill pill-green pill-sm" id="pop-status-badge">Online</span>
+          </div>
+          <div class="popover-row"><span>Model Aktif</span><strong id="pop-model-name">models/best.pt</strong></div>
+          <div class="popover-row"><span>Ukuran Bobot</span><strong id="pop-model-size">-</strong></div>
+          <div class="popover-row"><span>Device Inferensi</span><strong id="pop-device">-</strong></div>
+          <div class="popover-row"><span>Resolusi Input</span><strong id="pop-imgsz">640 &times; 640 px</strong></div>
+          <div class="popover-row"><span>Status EasyOCR</span><strong id="pop-ocr-status">Memeriksa...</strong></div>
+        </div>
+      </div>
+
+      <button class="btn-hamburger" id="btn-mobile-menu" type="button" aria-label="Buka Menu Navigasi" aria-expanded="false" aria-controls="nav-links">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- HALAMAN 1: BERANDA -->
+    <section id="view-home" class="view active">
+      <div class="hero-section">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="container hero-grid">
+          <div class="hero-left">
+            <span class="pill pill-hero">
+              <span class="live-dot"></span> Project Computer Vision • YOLOv8 + EasyOCR + OpenCV
+            </span>
+            <h1 class="hero-title">Deteksi &amp; Pengenalan <span class="text-gradient">Plat Nomor Kendaraan</span> Indonesia</h1>
+            <p class="hero-desc">
+              <strong>PlateVision</strong> adalah sistem <em>Automatic Number Plate Recognition (ANPR)</em> berbasis web untuk melokalisasi plat nomor secara otomatis menggunakan <strong>YOLOv8</strong>, menajamkan citra dengan <strong>OpenCV</strong>, membaca karakter dengan <strong>EasyOCR</strong>, serta mengidentifikasi <strong>asal wilayah &amp; jenis plat Indonesia</strong>.
+            </p>
+            <div class="hero-cta">
+              <button class="btn btn-primary btn-lg" id="btn-go-image">Deteksi dari Foto &rarr;</button>
+              <button class="btn btn-secondary btn-lg" id="btn-go-video">Deteksi Video MP4</button>
+              <button class="btn btn-secondary btn-lg" id="btn-go-camera">Live Kamera</button>
+            </div>
+          </div>
+
+          <div class="hero-preview-card">
+            <div class="preview-topbar">
+              <span class="preview-status"><span class="live-dot emerald"></span> ANPR PIPELINE ACTIVE</span>
+              <span class="preview-tag">best.pt • 640px</span>
+            </div>
+            <div class="plate-reticle">
+              <span class="reticle-corner tl"></span>
+              <span class="reticle-corner tr"></span>
+              <span class="reticle-corner bl"></span>
+              <span class="reticle-corner br"></span>
+              <div class="hero-scan-beam"></div>
+              <div class="hero-scan-beam-v"></div>
+              <div class="plate-mock plate-cycle-black" id="hero-plate-mock">
+                <span class="plate-mock-num" id="hero-plate-num">BE 1234 AB</span>
+                <span class="plate-mock-exp" id="hero-plate-exp">08 . 28</span>
+              </div>
+              <span class="reticle-label" id="hero-reticle-label">plate 0.96</span>
+            </div>
+            <div class="hero-cycle-dots" id="hero-cycle-dots" aria-label="Indikator Rotasi Plat">
+              <span class="cycle-dot active"></span>
+              <span class="cycle-dot"></span>
+              <span class="cycle-dot"></span>
+              <span class="cycle-dot"></span>
+              <span class="cycle-dot"></span>
+            </div>
+            <div class="telemetry-grid">
+              <div class="telemetry-box">
+                <span class="t-label">ASAL WILAYAH</span>
+                <strong class="t-val text-sky" id="hero-region">Lampung (BE)</strong>
+              </div>
+              <div class="telemetry-box">
+                <span class="t-label">JENIS PLAT (HSV)</span>
+                <strong class="t-val text-emerald" id="hero-color">Hitam / Pribadi</strong>
+              </div>
+              <div class="telemetry-box">
+                <span class="t-label">OCR ENGINE</span>
+                <strong class="t-val text-amber">EasyOCR + Regex</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TRUST / SPEC STRIP -->
+      <div class="stats-strip">
+        <div class="container stats-strip-grid">
+          <div class="strip-item">
+            <strong>1.319</strong>
+            <span>Gambar Dataset RI</span>
+          </div>
+          <div class="strip-item">
+            <strong>55+</strong>
+            <span>Kode Wilayah Terdaftar</span>
+          </div>
+          <div class="strip-item">
+            <strong id="strip-model-metric">best.pt</strong>
+            <span id="strip-model-sub">YOLOv8n • Input 640px</span>
+          </div>
+          <div class="strip-item">
+            <strong>5 Tipe</strong>
+            <span>Pribadi, Dinas, Umum &amp; EV</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="container section-pad">
+        <div class="section-header">
+          <span class="section-eyebrow">PIPELINE COMPUTER VISION</span>
+          <h2 class="section-title">Arsitektur 3 Tahap Pengenalan Plat</h2>
+          <p class="muted section-sub">Setiap frame diproses secara berurutan dari lokalisasi objek hingga validasi format plat nasional.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card feature-pro-card">
+            <div class="card-icon-badge blue">01</div>
+            <span class="pill pill-blue pill-sm">YOLOv8 DETECTION</span>
+            <h3>Lokalisasi Kotak Plat Nomor</h3>
+            <p class="muted">Mendeteksi posisi plat nomor pada foto, rekaman video, maupun kamera <em>real-time</em> dengan model custom <strong>YOLOv8</strong> (<code>models/best.pt</code>).</p>
+          </article>
+          <article class="card feature-pro-card">
+            <div class="card-icon-badge sky">02</div>
+            <span class="pill pill-blue pill-sm">OPENCV + EASYOCR</span>
+            <h3>Enhancement &amp; Pembacaan Teks</h3>
+            <p class="muted">Hasil potongan plat ditingkatkan kontrasnya (<em>Resize Bicubic, CLAHE, Bilateral Filter</em>) beserta pratinjau <em>Before–After</em> sebelum dibaca <strong>EasyOCR</strong>.</p>
+          </article>
+          <article class="card feature-pro-card">
+            <div class="card-icon-badge green">03</div>
+            <span class="pill pill-blue pill-sm">REGEX &amp; HSV WARNA</span>
+            <h3>Identifikasi Wilayah &amp; Log Parkir</h3>
+            <p class="muted">Memperbaiki salah baca karakter menggunakan format Regex plat Indonesia, mencocokkan kode daerah, mendeteksi warna plat, dan mengekspor log ke CSV/PDF.</p>
+          </article>
+        </div>
+
+        <!-- MINI PLATE GALLERY SHOWCASE -->
+        <div class="plate-types-section">
+          <div class="section-header">
+            <span class="section-eyebrow">KLASIFIKASI RUANG WARNA HSV</span>
+            <h2 class="section-title">Mendukung Jenis Plat Resmi Indonesia</h2>
+          </div>
+          <div class="plate-types-grid">
+            <div class="ptype-card">
+              <div class="mini-plate plate-white">B 2156 TQR<span>09 . 27</span></div>
+              <strong>Putih — Pribadi</strong>
+              <span class="muted">Format TNKB terbaru kendaraan pribadi</span>
+            </div>
+            <div class="ptype-card">
+              <div class="mini-plate plate-black">BE 1234 AB<span>08 . 28</span></div>
+              <strong>Hitam — Pribadi</strong>
+              <span class="muted">Format klasik kendaraan pribadi</span>
+            </div>
+            <div class="ptype-card">
+              <div class="mini-plate plate-red">B 1042 PQA<span>11 . 27</span></div>
+              <strong>Merah — Dinas</strong>
+              <span class="muted">Kendaraan operasional pemerintah</span>
+            </div>
+            <div class="ptype-card">
+              <div class="mini-plate plate-yellow">D 7710 AA<span>04 . 29</span></div>
+              <strong>Kuning — Umum</strong>
+              <span class="muted">Angkutan umum &amp; kendaraan niaga</span>
+            </div>
+            <div class="ptype-card">
+              <div class="mini-plate plate-ev">B 1280 EVC<span>10 . 29</span></div>
+              <strong>Strip Biru — EV</strong>
+              <span class="muted">Kendaraan listrik (Electric Vehicle)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HALAMAN 2: DETEKSI FOTO -->
+    <section id="view-image" class="view">
+      <div class="container section-pad">
+        <div class="page-head">
+          <div>
+            <span class="section-eyebrow">UPLOAD GAMBAR &amp; BEFORE–AFTER OPENCV</span>
+            <h1 class="page-title">Deteksi Plat Nomor dari Foto</h1>
+          </div>
+          <button class="btn btn-primary" id="btn-trigger-upload">Pilih Foto Kendaraan</button>
+          <input type="file" id="file-input" accept="image/*" hidden />
+        </div>
+
+        <div class="sample-bar">
+          <span class="sample-bar-label">Contoh Foto Siap Uji (1-Klik):</span>
+          <div id="sample-gallery" class="sample-gallery">
+            <span class="muted">Memuat contoh foto...</span>
+          </div>
+        </div>
+
+        <div class="params-bar" aria-label="Kontrol Parameter Real-Time">
+          <div class="param-group param-slider-group">
+            <label for="param-conf">Confidence Threshold: <strong id="param-conf-val">0.35</strong></label>
+            <input type="range" id="param-conf" min="0.25" max="0.90" step="0.05" value="0.35" />
+          </div>
+          <label class="param-toggle">
+            <input type="checkbox" id="param-clahe" checked />
+            <span>Aktifkan CLAHE &amp; Bilateral</span>
+          </label>
+          <label class="param-toggle">
+            <input type="checkbox" id="param-regex" checked />
+            <span>Aktifkan Koreksi Regex RI</span>
+          </label>
+        </div>
+
+        <div class="infer-stepper hidden" id="img-stepper" aria-live="polite">
+          <div class="infer-step" data-step="1"><span class="step-dot">1</span><span>Lokalisasi YOLO</span></div>
+          <div class="infer-arrow">&rarr;</div>
+          <div class="infer-step" data-step="2"><span class="step-dot">2</span><span>Enhancement CLAHE</span></div>
+          <div class="infer-arrow">&rarr;</div>
+          <div class="infer-step" data-step="3"><span class="step-dot">3</span><span>Pembacaan EasyOCR</span></div>
+        </div>
+
+        <div class="detect-grid">
+          <div class="card image-stage-card">
+            <div class="drop-zone" id="drop-zone">
+              <div class="scan-overlay" aria-hidden="true">
+                <div class="scan-line"></div>
+                <span class="scan-badge">Memindai YOLOv8 + EasyOCR...</span>
+              </div>
+              <p><strong>Tarik &amp; lepaskan foto kendaraan di sini</strong> atau klik untuk memilih file (JPG/PNG)</p>
+              <img id="annotated-preview" class="hidden" alt="Hasil Deteksi Plat" />
+            </div>
+          </div>
+
+          <div class="card result-panel">
+            <div class="panel-top">
+              <h3>Hasil Pengenalan &amp; Preprocessing</h3>
+              <span class="pill pill-blue pill-sm" id="img-proc-time">Siap</span>
+            </div>
+            <div id="image-plates-list" class="plates-list">
+              <p class="muted">Belum ada gambar yang diproses. Pilih contoh foto di atas atau unggah foto mobil/motor untuk melihat hasil deteksi YOLOv8, preprocessing OpenCV, dan EasyOCR.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HALAMAN 3: DETEKSI VIDEO MP4 -->
+    <section id="view-video" class="view">
+      <div class="container section-pad">
+        <div class="page-head">
+          <div>
+            <span class="section-eyebrow">ANALISIS REKAMAN JALAN / PARKIRAN (.MP4)</span>
+            <h1 class="page-title">Deteksi Plat Nomor dari Video</h1>
+          </div>
+          <button class="btn btn-primary" id="btn-trigger-video">Pilih File Video (.mp4)</button>
+          <input type="file" id="video-input" accept="video/*" hidden />
+        </div>
+
+        <div class="infer-stepper hidden" id="vid-stepper" aria-live="polite">
+          <div class="infer-step" data-step="1"><span class="step-dot">1</span><span>Lokalisasi YOLO</span></div>
+          <div class="infer-arrow">&rarr;</div>
+          <div class="infer-step" data-step="2"><span class="step-dot">2</span><span>Enhancement CLAHE</span></div>
+          <div class="infer-arrow">&rarr;</div>
+          <div class="infer-step" data-step="3"><span class="step-dot">3</span><span>Pembacaan EasyOCR</span></div>
+        </div>
+
+        <div class="detect-grid">
+          <div class="card image-stage-card">
+            <div class="drop-zone video-drop-zone" id="video-drop-zone">
+              <div class="scan-overlay" aria-hidden="true">
+                <div class="scan-line"></div>
+                <span class="scan-badge">Menganalisis Frame Video...</span>
+              </div>
+              <div class="floating-hud hidden" id="vid-hud">
+                <span>FPS: <strong id="vid-hud-fps">0.0</strong></span>
+                <span>Latensi: <strong id="vid-hud-ms">0 ms</strong></span>
+                <span>Sampel: <strong id="vid-hud-frames">0</strong></span>
+              </div>
+              <p id="video-drop-hint"><strong>Tarik &amp; lepaskan video (.mp4 / .mov / .avi) di sini</strong> atau klik untuk memilih rekaman kendaraan</p>
+              <video id="video-preview" class="hidden" controls></video>
+            </div>
+            <div id="video-keyframes-wrap" class="keyframes-wrap hidden">
+              <h4 class="keyframes-title">Cuplikan Frame Terdeteksi (Keyframes)</h4>
+              <div id="video-keyframes" class="keyframes-grid"></div>
+            </div>
+          </div>
+
+          <div class="card result-panel">
+            <div class="panel-top">
+              <h3>Rekap Plat Unik Video</h3>
+              <span class="pill pill-blue pill-sm" id="vid-proc-time">Siap</span>
+            </div>
+            <div id="video-plates-list" class="plates-list">
+              <p class="muted">Unggah rekaman video pendek (5–15 detik). Sistem otomatis mengambil sampel frame per detik, mendeteksi plat, dan merekap plat unik tanpa duplikasi.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HALAMAN 4: LIVE KAMERA -->
+    <section id="view-camera" class="view">
+      <div class="container section-pad">
+        <div class="page-head">
+          <div>
+            <span class="section-eyebrow">DETEKSI REAL-TIME WEBCAM</span>
+            <h1 class="page-title">Pemindai Plat Nomor Live Kamera</h1>
+          </div>
+          <div class="cam-controls">
+            <button class="btn btn-secondary" id="btn-toggle-cam">Nyalakan Kamera</button>
+            <button class="btn btn-primary" id="btn-capture-once" disabled>Capture &amp; Deteksi</button>
+            <label class="auto-scan-toggle">
+              <input type="checkbox" id="chk-auto-scan" /> Auto-Scan (1.5 detik)
+            </label>
+            <label class="auto-scan-toggle">
+              <input type="checkbox" id="chk-cam-overlay" checked /> Overlay Kotak Deteksi
+            </label>
+          </div>
+        </div>
+
+        <div class="detect-grid">
+          <div class="card cam-stage-card">
+            <div class="cam-wrapper">
+              <div class="floating-hud" id="cam-hud">
+                <span>FPS: <strong id="cam-hud-fps">0.0</strong></span>
+                <span>Latensi: <strong id="cam-hud-ms">0 ms</strong></span>
+              </div>
+              <video id="live-video" autoplay playsinline muted></video>
+              <img id="cam-annotated-overlay" class="hidden" alt="Hasil Deteksi Kamera" />
+            </div>
+          </div>
+
+          <div class="card result-panel">
+            <div class="panel-top">
+              <h3>Deteksi Langsung</h3>
+              <span class="pill pill-blue pill-sm" id="cam-proc-time">Kamera Mati</span>
+            </div>
+            <div id="cam-plates-list" class="plates-list">
+              <p class="muted">Nyalakan kamera lalu arahkan ke kendaraan atau foto plat nomor, kemudian klik <strong>Capture &amp; Deteksi</strong> atau aktifkan <strong>Auto-Scan</strong>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HALAMAN 5: EVALUASI MODEL -->
+    <section id="view-eval" class="view">
+      <div class="container section-pad">
+        <div class="page-head">
+          <div>
+            <span class="section-eyebrow">BUKTI TRAINING &amp; METRIK AKADEMIK YOLOv8</span>
+            <h1 class="page-title">Evaluasi Model &amp; Dataset</h1>
+          </div>
+          <span class="pill pill-green" id="eval-model-badge">Memuat Info Model...</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">MODEL DETEKSI AKTIF</span>
+            <strong class="kpi-val" id="eval-model-name">-</strong>
+            <span class="kpi-sub" id="eval-model-size">-</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">DATASET PLAT INDONESIA</span>
+            <strong class="kpi-val" id="eval-dataset-total">-</strong>
+            <span class="kpi-sub" id="eval-dataset-splits">Train / Valid / Test</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">ARSITEKTUR PIPELINE</span>
+            <strong class="kpi-val" id="eval-arch">YOLOv8n + EasyOCR</strong>
+            <span class="kpi-sub">OpenCV CLAHE &amp; Regex Wilayah</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">TARGET KELAS DETEKSI</span>
+            <strong class="kpi-val" id="eval-classes">1 Kelas (plate)</strong>
+            <span class="kpi-sub">Training 50 Epoch • 640px • Tesla T4</span>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="eval-chart-card">
+            <div class="eval-chart-head">
+              <h3>Distribusi Confidence Score OCR</h3>
+              <span class="pill pill-blue pill-sm" id="chart-dist-badge">Data Log Live</span>
+            </div>
+            <p class="muted">Sebaran nilai keyakinan pembacaan EasyOCR dari seluruh plat yang telah dipindai di sesi ini.</p>
+            <div class="bar-chart" id="eval-conf-dist"></div>
+          </div>
+
+          <div class="eval-chart-card">
+            <div class="eval-chart-head">
+              <h3>Validitas Format: Mentah vs Regex RI</h3>
+              <span class="pill pill-green pill-sm">Post-Processing</span>
+            </div>
+            <p class="muted">Perbandingan persentase plat yang sesuai format TNKB standar Indonesia sebelum dan sesudah koreksi Regex.</p>
+            <div class="bar-chart" id="eval-regex-compare"></div>
+          </div>
+        </div>
+
+        <div id="eval-charts-grid" class="eval-charts-grid"></div>
+
+        <!-- GALERI ANALISIS KASUS GAGAL (EDGE CASES) -->
+        <div class="edge-cases-section">
+          <div class="section-header" style="margin-bottom: 20px;">
+            <span class="section-eyebrow">ERROR ANALYSIS</span>
+            <h2 class="section-title">Analisis Kasus Gagal (Edge Cases)</h2>
+            <p class="muted section-sub">Keterbatasan umum sistem ANPR di lapangan beserta mitigasi teknis yang diterapkan pada PlateVision.</p>
+          </div>
+          <div class="edge-cases-grid">
+            <article class="edge-card">
+              <span class="edge-tag warn">Resolusi Rendah</span>
+              <h4>Plat Terlalu Jauh / Kecil</h4>
+              <p class="muted">Kotak plat &lt; 60×20 px membuat huruf buram dan confidence OCR turun di bawah 40%.</p>
+              <div class="edge-fix"><strong>Mitigasi:</strong> Resize Bicubic 2–3× + CLAHE sebelum EasyOCR.</div>
+            </article>
+            <article class="edge-card">
+              <span class="edge-tag warn">Geometri</span>
+              <h4>Sudut Pengambilan Miring</h4>
+              <p class="muted">Pengambilan dari samping/atas menyebabkan karakter terdistorsi dan salah terbaca.</p>
+              <div class="edge-fix"><strong>Mitigasi:</strong> Gunakan sudut lebih lurus &amp; sesuaikan slider Confidence.</div>
+            </article>
+            <article class="edge-card">
+              <span class="edge-tag danger">Pencahayaan</span>
+              <h4>Silau Lampu / Backlight Malam</h4>
+              <p class="muted">Pantulan lampu kendaraan pada plat retroreflektif menutupi bentuk angka.</p>
+              <div class="edge-fix"><strong>Mitigasi:</strong> CLAHE adaptif + Bilateral Filter meredam kontras berlebih.</div>
+            </article>
+            <article class="edge-card">
+              <span class="edge-tag info">Ambiguitas</span>
+              <h4>Karakter Mirip &amp; Masa Berlaku</h4>
+              <p class="muted">EasyOCR kerap menukar <code>0↔O</code>, <code>1↔I</code>, <code>8↔B</code>, atau ikut membaca tanggal <code>08.28</code>.</p>
+              <div class="edge-fix"><strong>Mitigasi:</strong> Regex posisi + filter token 4 digit terakhir + Quick-Edit manual.</div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HALAMAN 6: RIWAYAT LOG -->
+    <section id="view-history" class="view">
+      <div class="container section-pad">
+        <div class="page-head">
+          <div>
+            <span class="section-eyebrow">LOG KENDARAAN TERDETEKSI</span>
+            <h1 class="page-title">Riwayat Pembacaan Plat Nomor</h1>
+          </div>
+          <div class="cam-controls no-print">
+            <button class="btn btn-secondary" id="btn-clear-log">Hapus Log</button>
+            <button class="btn btn-secondary" id="btn-print-log">Cetak Laporan PDF</button>
+            <button class="btn btn-primary" id="btn-export-csv">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">TOTAL KENDARAAN TERDETEKSI</span>
+            <strong class="kpi-val" id="kpi-total">0</strong>
+            <span class="kpi-sub">Tercatat di log sesi lokal</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">RATA-RATA AKURASI OCR</span>
+            <strong class="kpi-val" id="kpi-avg-ocr">0%</strong>
+            <span class="kpi-sub">Confidence pembacaan EasyOCR</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">WILAYAH TERBANYAK</span>
+            <strong class="kpi-val kpi-val-sm" id="kpi-top-region">-</strong>
+            <span class="kpi-sub">Dominasi kode daerah terdeteksi</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">PRIBADI VS DINAS / UMUM</span>
+            <strong class="kpi-val kpi-val-sm" id="kpi-plate-types">0 / 0</strong>
+            <span class="kpi-sub">Klasifikasi warna dasar HSV</span>
+          </div>
+        </div>
+
+        <div class="filter-bar no-print">
+          <input type="text" id="log-search" class="search-input" placeholder="Cari nomor plat atau asal wilayah (misal: BE, Jakarta, 1234)..." />
+          <select id="log-filter-region" class="filter-select" aria-label="Filter Kode Wilayah">
+            <option value="ALL">Semua Wilayah</option>
+          </select>
+          <select id="log-filter-color" class="filter-select" aria-label="Filter Jenis Plat">
+            <option value="ALL">Semua Jenis Plat</option>
+            <option value="Pribadi">Kendaraan Pribadi (Hitam/Putih)</option>
+            <option value="Dinas">Kendaraan Dinas (Merah)</option>
+            <option value="Umum">Angkutan Umum (Kuning)</option>
+            <option value="EV">Kendaraan Listrik (Strip Biru EV)</option>
+          </select>
+        </div>
+
+        <div class="card table-card">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>Foto Plat</th>
+                <th>Waktu</th>
+                <th>Nomor Plat</th>
+                <th>Asal Wilayah</th>
+                <th>Jenis / Warna Plat</th>
+                <th>Sumber</th>
+                <th>Akurasi OCR</th>
+                <th class="no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody">
+              <tr><td colspan="8" class="empty-cell">Belum ada riwayat plat nomor yang tercatat.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer no-print">
+    <div class="container footer-inner">
+      <div>
+        <strong>PlateVision</strong> — Sistem Deteksi &amp; Pengenalan Plat Nomor Kendaraan Indonesia Berbasis Web
+      </div>
+      <div class="muted">
+        Mata Kuliah Computer Vision • YOLOv8 (<code>best.pt</code>) + OpenCV CLAHE + EasyOCR + FastAPI
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL ZOOM GRAFIK EVALUASI -->
+  <div id="chart-zoom-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-head">
+        <strong id="chart-zoom-title">Grafik Evaluasi</strong>
+        <button class="btn btn-secondary btn-sm" id="btn-close-zoom">Tutup &times;</button>
+      </div>
+      <img id="chart-zoom-img" src="" alt="Grafik Evaluasi Detail" />
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
+
+  <script src="app.js?v=8"></script>
+</body>
+</html>
