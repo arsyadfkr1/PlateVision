@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
   <header class="navbar no-print">
@@ -236,6 +236,7 @@
           <div class="param-group param-slider-group">
             <label for="param-conf">Confidence Threshold: <strong id="param-conf-val">0.35</strong></label>
             <input type="range" id="param-conf" min="0.25" max="0.90" step="0.05" value="0.35" />
+            <span class="param-hint" title="Ambang batas keyakinan minimal kotak plat YOLOv8. Disarankan 0.30–0.55.">Optimal: 0.30–0.55</span>
           </div>
           <label class="param-toggle">
             <input type="checkbox" id="param-clahe" checked />
@@ -344,12 +345,12 @@
           </div>
           <div class="cam-controls">
             <button class="btn btn-secondary" id="btn-toggle-cam">Nyalakan Kamera</button>
-            <button class="btn btn-primary" id="btn-capture-once" disabled>Capture &amp; Deteksi</button>
+            <button class="btn btn-primary" id="btn-capture-once" disabled>Capture Manual</button>
             <label class="auto-scan-toggle">
-              <input type="checkbox" id="chk-auto-scan" /> Auto-Scan (1.5 detik)
+              <input type="checkbox" id="chk-auto-scan" checked /> Deteksi Real-Time Otomatis
             </label>
             <label class="auto-scan-toggle">
-              <input type="checkbox" id="chk-cam-overlay" checked /> Overlay Kotak Deteksi
+              <input type="checkbox" id="chk-cam-overlay" checked /> Kotak Tracking Live
             </label>
           </div>
         </div>
@@ -358,11 +359,12 @@
           <div class="card cam-stage-card">
             <div class="cam-wrapper">
               <div class="floating-hud" id="cam-hud">
+                <span class="hud-live-state hidden" id="cam-hud-live"><span class="hud-dot"></span> SENSOR AKTIF</span>
                 <span>FPS: <strong id="cam-hud-fps">0.0</strong></span>
                 <span>Latensi: <strong id="cam-hud-ms">0 ms</strong></span>
               </div>
               <video id="live-video" autoplay playsinline muted></video>
-              <img id="cam-annotated-overlay" class="hidden" alt="Hasil Deteksi Kamera" />
+              <canvas id="cam-overlay-canvas"></canvas>
             </div>
           </div>
 
@@ -372,7 +374,7 @@
               <span class="pill pill-blue pill-sm" id="cam-proc-time">Kamera Mati</span>
             </div>
             <div id="cam-plates-list" class="plates-list">
-              <p class="muted">Nyalakan kamera lalu arahkan ke kendaraan atau foto plat nomor, kemudian klik <strong>Capture &amp; Deteksi</strong> atau aktifkan <strong>Auto-Scan</strong>.</p>
+              <p class="muted">Klik <strong>Nyalakan Kamera</strong> — sensor real-time langsung aktif memindai plat nomor tanpa perlu menekan capture.</p>
             </div>
           </div>
         </div>
@@ -572,6 +574,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

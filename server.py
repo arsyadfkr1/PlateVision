@@ -117,12 +117,102 @@ class ANPREngine:
 
         return plate_num, raw_text, region, round(avg_conf * 100, 1), proc_b64
 
+    def _craft_rescue_plate(
+        self, bgr: np.ndarray, use_clahe: bool = True, use_regex: bool = True
+    ) -> dict | None:
+        """Last-resort EasyOCR CRAFT text localization when YOLO and contours miss colored/modified plates."""
+        h, w = bgr.shape[:2]
+        max_dim = max(h, w)
+        scale = 800.0 / float(max_dim) if max_dim > 800 else 1.0
+        work = cv2.resize(bgr, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA) if scale < 1.0 else bgr
+        gray = cv2.cvtColor(work, cv2.COLOR_BGR2GRAY)
+        if use_clahe:
+            gray = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(gray)
+
+        ocr_res = self.reader.readtext(
+            gray, allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ", detail=1, paragraph=False
+        )
+        if not ocr_res:
+            return None
+
+        # Group horizontally aligned OCR fragments by vertical center
+        ocr_res.sort(key=lambda r: (r[0][0][1] + r[0][2][1]) / 2.0)
+        rows: list[list] = []
+        for item in ocr_res:
+            cy = (item[0][0][1] + item[0][2][1]) / 2.0
+            bh = max(12.0, abs(item[0][2][1] - item[0][0][1]))
+            if not rows or abs(cy - (rows[-1][0][0][0][1] + rows[-1][0][0][2][1]) / 2.0) > bh * 0.6:
+                rows.append([item])
+            else:
+                rows[-1].append(item)
+
+        best_candidate = None
+        best_score = -1.0
+        inv = 1.0 / scale
+        for row in rows:
+            row.sort(key=lambda r: r[0][0][0])
+            texts = [it[1] for it in row]
+            confs = [float(it[2]) for it in row]
+            raw_text = " ".join(texts).strip()
+            if use_regex:
+                plate_num, region = format_indonesian_plate(texts)
+            else:
+                plate_num, region = raw_text.upper(), "Regex Nonaktif"
+
+            alnum_len = sum(ch.isalnum() for ch in plate_num)
+            has_digit = any(ch.isdigit() for ch in plate_num)
+            has_alpha = any(ch.isalpha() for ch in plate_num)
+            if alnum_len < 5 or not (has_digit and has_alpha):
+                continue
+
+            xs = [pt[0] for it in row for pt in it[0]]
+            ys = [pt[1] for it in row for pt in it[0]]
+            rx1 = max(0, int(min(xs) * inv))
+            ry1 = max(0, int(min(ys) * inv))
+            rx2 = min(w, int(max(xs) * inv))
+            ry2 = min(h, int(max(ys) * inv))
+            bw, bh_box = max(1, rx2 - rx1), max(1, ry2 - ry1)
+            pad_x, pad_y = max(4, int(bw * 0.08)), max(4, int(bh_box * 0.20))
+            bx1, by1 = max(0, rx1 - pad_x), max(0, ry1 - pad_y)
+            bx2, by2 = min(w, rx2 + pad_x), min(h, ry2 + pad_y)
+
+            avg_conf = sum(confs) / len(confs)
+            valid_reg_bonus = 2.0 if (region and not region.startswith("Kode ") and "Tidak" not in region) else 0.0
+            score = valid_reg_bonus + avg_conf + min(alnum_len, 9) * 0.15
+            if score > best_score:
+                best_score = score
+                crop = bgr[by1:by2, bx1:bx2]
+                re_plate, re_raw, re_region, re_conf, re_proc_b64 = self._run_ocr_on_crop(
+                    crop, use_clahe=use_clahe, use_regex=use_regex
+                )
+                use_re = sum(ch.isalnum() for ch in re_plate) >= 5
+                final_plate = re_plate if use_re else plate_num
+                final_raw = re_raw if (use_re and re_raw) else raw_text
+                final_region = re_region if use_re else region
+                final_conf = re_conf if use_re else round(avg_conf * 100, 1)
+                proc_b64 = re_proc_b64 or self._encode_b64(preprocess_plate_for_ocr(crop, use_clahe=use_clahe), quality=90)
+                best_candidate = {
+                    "plateNumber": final_plate,
+                    "rawOcrText": final_raw,
+                    "region": final_region,
+                    "plateColor": classify_plate_color(crop),
+                    "detConfidence": round(avg_conf * 100, 1),
+                    "ocrConfidence": final_conf,
+                    "cropImage": self._encode_b64(crop, quality=90),
+                    "preprocessedImage": proc_b64,
+                    "claheApplied": use_clahe,
+                    "regexApplied": use_regex,
+                    "bbox": [bx1, by1, bx2, by2],
+                }
+        return best_candidate
+
     def detect_and_read(
         self,
         image_bytes: bytes,
         conf_thresh: float = 0.35,
         use_clahe: bool = True,
         use_regex: bool = True,
+        live_mode: bool = False,
     ) -> dict:
         t0 = time.perf_counter()
         self.reload_model_if_available()
@@ -132,11 +222,22 @@ class ANPREngine:
         if bgr is None:
             return {"error": "Gambar tidak valid", "plates": []}
 
+        # Cap huge smartphone uploads (e.g. 12MP/48MP) so inference stays fast and OCR stays crisp
+        orig_h, orig_w = bgr.shape[:2]
+        if max(orig_h, orig_w) > 1280:
+            s_cap = 1280.0 / float(max(orig_h, orig_w))
+            bgr = cv2.resize(
+                bgr,
+                (max(1, int(orig_w * s_cap)), max(1, int(orig_h * s_cap))),
+                interpolation=cv2.INTER_AREA,
+            )
+
         h, w = bgr.shape[:2]
-        annotated = bgr.copy()
+        annotated = bgr.copy() if not live_mode else None
         plate_boxes = []
 
-        results = self.model.predict(bgr, conf=conf_thresh, verbose=False)
+        yolo_imgsz = 480 if live_mode else 640
+        results = self.model.predict(bgr, conf=conf_thresh, imgsz=yolo_imgsz, verbose=False)
         if results and len(results[0].boxes) > 0:
             for box in results[0].boxes:
                 x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
@@ -149,41 +250,55 @@ class ANPREngine:
                 if self.is_custom_plate_model:
                     plate_boxes.append((x1, y1, x2, y2, det_conf))
                 elif cls_id in VEHICLE_CLASSES:
-                    cv2.rectangle(annotated, (x1, y1), (x2, y2), (240, 160, 30), 2)
+                    if annotated is not None:
+                        cv2.rectangle(annotated, (x1, y1), (x2, y2), (240, 160, 30), 2)
                     veh_roi = bgr[y1:y2, x1:x2]
                     cands = find_plate_candidates_opencv(veh_roi)
                     for cx1, cy1, cx2, cy2 in cands:
                         plate_boxes.append((x1 + cx1, y1 + cy1, x1 + cx2, y1 + cy2, det_conf))
 
-        # Fallback if no plate box found yet (e.g., close-up photo of plate)
+        # Fallback if no plate box found yet (e.g., close-up handheld webcam plate)
+        used_fallback = False
         if not plate_boxes:
+            used_fallback = True
             for cx1, cy1, cx2, cy2 in find_plate_candidates_opencv(bgr):
                 plate_boxes.append((cx1, cy1, cx2, cy2, 0.5))
 
+        max_cands = 2 if (live_mode and used_fallback) else 5
         detected_plates = []
-        for idx, (x1, y1, x2, y2, det_conf) in enumerate(plate_boxes[:5]):
+        for idx, (x1, y1, x2, y2, det_conf) in enumerate(plate_boxes[:max_cands]):
             crop = bgr[y1:y2, x1:x2]
             plate_num, raw_text, region, ocr_conf, proc_b64 = self._run_ocr_on_crop(
                 crop, use_clahe=use_clahe, use_regex=use_regex
             )
             plate_color = classify_plate_color(crop)
 
+            # Reject empty/noise boxes from OpenCV fallback (e.g., shirt, basket, or standalone '09' date)
+            alnum_len = sum(ch.isalnum() for ch in (plate_num or ""))
+            has_valid_region = bool(region) and not region.startswith("Kode ") and "Tidak" not in region
+            if used_fallback and (not raw_text.strip() or alnum_len < 4):
+                continue
+            if used_fallback and ocr_conf < (12.0 if has_valid_region and alnum_len >= 5 else 25.0):
+                continue
+            if used_fallback and not has_valid_region and ocr_conf < 70.0:
+                continue
             if not plate_num and not self.is_custom_plate_model:
                 continue
 
-            label = plate_num if plate_num else f"Plat #{idx + 1}"
-            cv2.rectangle(annotated, (x1, y1), (x2, y2), (22, 163, 74), 3)
-            cv2.rectangle(annotated, (x1, max(0, y1 - 30)), (min(w, x1 + 230), y1), (22, 163, 74), -1)
-            cv2.putText(
-                annotated,
-                label,
-                (x1 + 6, max(20, y1 - 8)),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                (255, 255, 255),
-                2,
-                cv2.LINE_AA,
-            )
+            if annotated is not None:
+                label = plate_num if plate_num else f"Plat #{idx + 1}"
+                cv2.rectangle(annotated, (x1, y1), (x2, y2), (22, 163, 74), 3)
+                cv2.rectangle(annotated, (x1, max(0, y1 - 30)), (min(w, x1 + 230), y1), (22, 163, 74), -1)
+                cv2.putText(
+                    annotated,
+                    label,
+                    (x1 + 6, max(20, y1 - 8)),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (255, 255, 255),
+                    2,
+                    cv2.LINE_AA,
+                )
 
             detected_plates.append({
                 "plateNumber": plate_num or "Tidak Terbaca",
@@ -199,12 +314,39 @@ class ANPREngine:
                 "bbox": [x1, y1, x2, y2],
             })
 
+            # Stop early in OpenCV fallback once a full valid Indonesian plate (>=5 alnum) is locked cleanly
+            if used_fallback and has_valid_region and alnum_len >= 5 and ocr_conf >= 55.0:
+                break
+
+        # Stage 3: Last-resort CRAFT full-frame text rescue on uploaded photos if YOLO & OpenCV failed or only got <5 chars
+        best_alnum = max((sum(ch.isalnum() for ch in p["plateNumber"]) for p in detected_plates), default=0)
+        if not live_mode and (not detected_plates or (used_fallback and best_alnum < 5)):
+            rescue = self._craft_rescue_plate(bgr, use_clahe=use_clahe, use_regex=use_regex)
+            if rescue is not None:
+                detected_plates = [rescue]
+                rx1, ry1, rx2, ry2 = rescue["bbox"]
+                annotated = bgr.copy()
+                cv2.rectangle(annotated, (rx1, ry1), (rx2, ry2), (22, 163, 74), 3)
+                cv2.rectangle(annotated, (rx1, max(0, ry1 - 30)), (min(w, rx1 + 230), ry1), (22, 163, 74), -1)
+                cv2.putText(
+                    annotated,
+                    rescue["plateNumber"],
+                    (rx1 + 6, max(20, ry1 - 8)),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (255, 255, 255),
+                    2,
+                    cv2.LINE_AA,
+                )
+
         proc_ms = round((time.perf_counter() - t0) * 1000, 1)
         return {
             "modelLabel": self.model_label,
             "isCustomModel": self.is_custom_plate_model,
+            "frameWidth": w,
+            "frameHeight": h,
             "plates": detected_plates,
-            "annotatedImage": self._encode_b64(annotated, quality=85),
+            "annotatedImage": self._encode_b64(annotated, quality=85) if annotated is not None else "",
             "procMs": proc_ms,
         }
 
@@ -247,11 +389,18 @@ async def detect_plate(
     conf: float = Form(0.35),
     use_clahe: bool = Form(True),
     use_regex: bool = Form(True),
+    live_mode: bool = Form(False),
 ):
     data = await file.read()
     conf_clamped = max(0.25, min(0.90, float(conf)))
     eng = get_engine()
-    res = eng.detect_and_read(data, conf_thresh=conf_clamped, use_clahe=use_clahe, use_regex=use_regex)
+    res = eng.detect_and_read(
+        data,
+        conf_thresh=conf_clamped,
+        use_clahe=use_clahe,
+        use_regex=use_regex,
+        live_mode=live_mode,
+    )
     return JSONResponse(res)
 
 
@@ -335,8 +484,9 @@ def list_samples():
     labels = {
         "sample_real_1.jpg": "Foto Asli #1",
         "sample_real_2.jpg": "Foto Asli #2",
+        "sample_lampung_putih.jpg": "Lampung (Putih)",
         "sample_jakarta_putih.jpg": "Jakarta (Putih)",
-        "sample_lampung_hitam.jpg": "Lampung (Hitam)",
+        "sample_lampung_hitam.jpg": "Pribadi (Hitam Klasik)",
         "sample_dinas_merah.jpg": "Dinas (Merah)",
         "sample_bandung_kuning.jpg": "Bandung (Kuning)",
         "sample_ev_biru.jpg": "Listrik EV (Strip Biru)",

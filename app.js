@@ -471,7 +471,96 @@ async function processVideoFile(file) {
   }
 }
 
-// ================= LIVE CAMERA DETECTION =================
+// ================= LIVE CAMERA REAL-TIME DETECTION =================
+let lastLivePlateKey = "";
+let lastLiveOverlay = null;
+let overlayHoldTimer = null;
+
+function clearLiveOverlay() {
+  lastLiveOverlay = null;
+  if (overlayHoldTimer) {
+    clearTimeout(overlayHoldTimer);
+    overlayHoldTimer = null;
+  }
+  const cvs = $("cam-overlay-canvas");
+  if (!cvs) return;
+  const ctx = cvs.getContext("2d");
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+}
+
+function drawLiveOverlay(plates, frameW, frameH) {
+  const cvs = $("cam-overlay-canvas");
+  const video = $("live-video");
+  if (!cvs || !video) return;
+
+  const rect = video.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  cvs.width = Math.round(rect.width);
+  cvs.height = Math.round(rect.height);
+
+  const ctx = cvs.getContext("2d");
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+  if (!$("chk-cam-overlay").checked || !plates || plates.length === 0) return;
+
+  // Map frame coordinates accurately to video's object-fit: contain area
+  const scale = Math.min(cvs.width / Math.max(frameW, 1), cvs.height / Math.max(frameH, 1));
+  const drawW = frameW * scale;
+  const drawH = frameH * scale;
+  const offsetX = (cvs.width - drawW) / 2;
+  const offsetY = (cvs.height - drawH) / 2;
+
+  plates.forEach((p) => {
+    const [bx1, by1, bx2, by2] = p.bbox || [];
+    if (bx1 == null) return;
+    const x = offsetX + bx1 * scale;
+    const y = offsetY + by1 * scale;
+    const w = (bx2 - bx1) * scale;
+    const h = (by2 - by1) * scale;
+
+    // Crisp green bounding box + subtle fill
+    ctx.fillStyle = "rgba(22, 163, 74, 0.10)";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#22C55E";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+
+    // Corner accents
+    const cLen = Math.min(18, w * 0.2, h * 0.35);
+    ctx.strokeStyle = "#38BDF8";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y + cLen); ctx.lineTo(x, y); ctx.lineTo(x + cLen, y);
+    ctx.moveTo(x + w - cLen, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + cLen);
+    ctx.moveTo(x, y + h - cLen); ctx.lineTo(x, y + h); ctx.lineTo(x + cLen, y + h);
+    ctx.moveTo(x + w - cLen, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - cLen);
+    ctx.stroke();
+
+    // Floating label pill
+    const label = `${p.plateNumber} • ${p.ocrConfidence}%`;
+    ctx.font = "700 14px 'Plus Jakarta Sans', 'Inter', sans-serif";
+    const textW = ctx.measureText(label).width;
+    const padX = 10;
+    const boxH = 26;
+    const lx = Math.max(4, Math.min(x, cvs.width - textW - padX * 2 - 4));
+    const ly = y - boxH - 4 >= 4 ? y - boxH - 4 : y + 4;
+
+    ctx.fillStyle = "#16A34A";
+    ctx.beginPath();
+    ctx.roundRect(lx, ly, textW + padX * 2, boxH, 6);
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillText(label, lx + padX, ly + 18);
+  });
+}
+
+function scheduleNextLiveScan(delayMs = 120) {
+  if (autoScanTimer) { clearTimeout(autoScanTimer); autoScanTimer = null; }
+  if (camStream && $("chk-auto-scan").checked) {
+    autoScanTimer = setTimeout(() => captureAndDetect(), delayMs);
+  }
+}
+
 $("btn-toggle-cam").addEventListener("click", async () => {
   if (camStream) {
     stopLiveCamera();
@@ -482,7 +571,14 @@ $("btn-toggle-cam").addEventListener("click", async () => {
       await $("live-video").play();
       $("btn-toggle-cam").textContent = "Matikan Kamera";
       $("btn-capture-once").disabled = false;
-      $("cam-proc-time").textContent = "Kamera Aktif";
+      $("cam-proc-time").textContent = "Sensor Real-Time Aktif";
+      $("cam-hud-live")?.classList.remove("hidden");
+      lastLivePlateKey = "";
+
+      // Start continuous real-time detection immediately when camera turns on
+      if ($("chk-auto-scan").checked) {
+        scheduleNextLiveScan(200);
+      }
     } catch (e) {
       showToast("Gagal mengakses kamera. Pastikan izin webcam diberikan.", false);
     }
@@ -490,28 +586,35 @@ $("btn-toggle-cam").addEventListener("click", async () => {
 });
 
 function stopLiveCamera() {
-  if (autoScanTimer) { clearInterval(autoScanTimer); autoScanTimer = null; }
-  $("chk-auto-scan").checked = false;
+  if (autoScanTimer) { clearTimeout(autoScanTimer); autoScanTimer = null; }
   if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
   $("btn-toggle-cam").textContent = "Nyalakan Kamera";
   $("btn-capture-once").disabled = true;
   $("cam-proc-time").textContent = "Kamera Mati";
-  $("cam-annotated-overlay").classList.add("hidden");
+  $("cam-hud-live")?.classList.add("hidden");
+  clearLiveOverlay();
 }
 
-$("btn-capture-once").addEventListener("click", () => captureAndDetect());
+$("btn-capture-once").addEventListener("click", () => {
+  lastLivePlateKey = "";
+  captureAndDetect();
+});
+
 $("chk-auto-scan").addEventListener("change", (e) => {
   if (e.target.checked && camStream) {
-    autoScanTimer = setInterval(() => captureAndDetect(), 1500);
-  } else if (autoScanTimer) {
-    clearInterval(autoScanTimer);
-    autoScanTimer = null;
+    $("cam-hud-live")?.classList.remove("hidden");
+    scheduleNextLiveScan(80);
+  } else {
+    if (autoScanTimer) { clearTimeout(autoScanTimer); autoScanTimer = null; }
+    $("cam-hud-live")?.classList.add("hidden");
   }
 });
 
 $("chk-cam-overlay").addEventListener("change", (e) => {
   if (!e.target.checked) {
-    $("cam-annotated-overlay").classList.add("hidden");
+    clearLiveOverlay();
+  } else if (lastLiveOverlay) {
+    drawLiveOverlay(lastLiveOverlay.plates, lastLiveOverlay.w, lastLiveOverlay.h);
   }
 });
 
@@ -519,11 +622,15 @@ async function captureAndDetect() {
   const video = $("live-video");
   if (!camStream || video.readyState < 2 || isScanning) return;
   isScanning = true;
-  $("cam-proc-time").textContent = "Mendeteksi...";
+  $("cam-proc-time").textContent = "Memindai Live...";
 
+  const srcW = video.videoWidth || 640;
+  const srcH = video.videoHeight || 480;
+  const maxW = 640;
+  const scale = srcW > maxW ? maxW / srcW : 1;
   const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth || 640;
-  canvas.height = video.videoHeight || 480;
+  canvas.width = Math.round(srcW * scale);
+  canvas.height = Math.round(srcH * scale);
   canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
 
   canvas.toBlob(async (blob) => {
@@ -531,29 +638,44 @@ async function captureAndDetect() {
       const form = new FormData();
       form.append("file", blob, "frame.jpg");
       appendDetectParams(form);
+      form.append("live_mode", "true");
       const res = await fetch("/api/detect", { method: "POST", body: form });
       const data = await res.json();
-      $("cam-proc-time").textContent = `Live (${data.procMs} ms)`;
-      if ($("cam-hud-ms")) {
-        const fpsVal = data.procMs > 0 ? (1000 / data.procMs).toFixed(1) : "0.0";
-        $("cam-hud-fps").textContent = fpsVal;
-        $("cam-hud-ms").textContent = `${data.procMs} ms`;
-      }
-      renderPlatesList($("cam-plates-list"), data.plates, "Live Kamera");
 
-      const overlay = $("cam-annotated-overlay");
-      if ($("chk-cam-overlay").checked && data.annotatedImage && data.plates && data.plates.length > 0) {
-        overlay.src = data.annotatedImage;
-        overlay.classList.remove("hidden");
-      } else {
-        overlay.classList.add("hidden");
+      const ms = Number(data.procMs) || 0;
+      $("cam-proc-time").textContent = `Live (${ms} ms)`;
+      if ($("cam-hud-ms")) {
+        const fpsVal = ms > 0 ? (1000 / ms).toFixed(1) : "0.0";
+        $("cam-hud-fps").textContent = fpsVal;
+        $("cam-hud-ms").textContent = `${ms} ms`;
+      }
+
+      const fw = data.frameWidth || canvas.width;
+      const fh = data.frameHeight || canvas.height;
+      if (data.plates && data.plates.length > 0) {
+        lastLiveOverlay = { plates: data.plates, w: fw, h: fh };
+        drawLiveOverlay(data.plates, fw, fh);
+        if (overlayHoldTimer) clearTimeout(overlayHoldTimer);
+        overlayHoldTimer = setTimeout(() => clearLiveOverlay(), 2200);
+
+        const plateSig = data.plates.map(p => `${p.plateNumber}:${p.plateColor}`).join("|");
+        if (plateSig !== lastLivePlateKey) {
+          lastLivePlateKey = plateSig;
+          renderPlatesList($("cam-plates-list"), data.plates, "Live Kamera");
+        }
+      } else if (!lastLiveOverlay) {
+        const listEl = $("cam-plates-list");
+        if (listEl && !listEl.querySelector(".plate-result-item")) {
+          listEl.innerHTML = `<p class="muted">Arahkan kamera ke plat nomor dengan pencahayaan cukup — sistem sedang memindai otomatis secara real-time...</p>`;
+        }
       }
     } catch (err) {
       console.error(err);
     } finally {
       isScanning = false;
+      scheduleNextLiveScan(120);
     }
-  }, "image/jpeg", 0.85);
+  }, "image/jpeg", 0.82);
 }
 
 // ================= EVALUASI MODEL PAGE =================
