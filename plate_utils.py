@@ -120,8 +120,8 @@ def format_indonesian_plate(raw_texts: list[str]) -> tuple[str, str]:
     """
     cleaned_tokens = [re.sub(r"[^A-Z0-9]", "", txt.upper()) for txt in raw_texts]
     cleaned_tokens = [t for t in cleaned_tokens if t]
-    # Remove trailing 4-digit expiration stamp (e.g. 08.28) ONLY if a main plate number already exists
-    if len(cleaned_tokens) >= 3 and cleaned_tokens[-1].isdigit() and len(cleaned_tokens[-1]) == 4:
+    # Remove trailing 4-5 digit expiration stamp (e.g. 08.28 or 10·29 read as 10629) ONLY if a main plate number already exists
+    if len(cleaned_tokens) >= 3 and cleaned_tokens[-1].isdigit() and len(cleaned_tokens[-1]) in (4, 5):
         has_other_digits = any(any(ch.isdigit() for ch in t) for t in cleaned_tokens[:-1])
         if has_other_digits:
             cleaned_tokens = cleaned_tokens[:-1]

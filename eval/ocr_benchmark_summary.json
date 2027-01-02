@@ -1,0 +1,49 @@
+{
+  "samples_tested": 6,
+  "summary": [
+    {
+      "config_id": "raw_no_clahe_no_regex",
+      "config_label": "1. Grayscale (Raw)",
+      "total_images": 6,
+      "exact_match_count": 0,
+      "exact_match_pct": 0.0,
+      "format_valid_pct": 0.0,
+      "cer_pct": 65.96,
+      "avg_ocr_conf_pct": 61.9,
+      "avg_latency_ms": 219.3
+    },
+    {
+      "config_id": "gray_with_regex",
+      "config_label": "2. Grayscale + Regex RI",
+      "total_images": 6,
+      "exact_match_count": 3,
+      "exact_match_pct": 50.0,
+      "format_valid_pct": 100.0,
+      "cer_pct": 38.3,
+      "avg_ocr_conf_pct": 61.9,
+      "avg_latency_ms": 207.3
+    },
+    {
+      "config_id": "clahe_no_regex",
+      "config_label": "3. CLAHE + Bilateral (No Regex)",
+      "total_images": 6,
+      "exact_match_count": 0,
+      "exact_match_pct": 0.0,
+      "format_valid_pct": 0.0,
+      "cer_pct": 57.45,
+      "avg_ocr_conf_pct": 70.2,
+      "avg_latency_ms": 216.2
+    },
+    {
+      "config_id": "full_pipeline",
+      "config_label": "4. Full (CLAHE + Bilateral + Regex RI)",
+      "total_images": 6,
+      "exact_match_count": 3,
+      "exact_match_pct": 50.0,
+      "format_valid_pct": 66.7,
+      "cer_pct": 31.91,
+      "avg_ocr_conf_pct": 70.2,
+      "avg_latency_ms": 243.6
+    }
+  ]
+}

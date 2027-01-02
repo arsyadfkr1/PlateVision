@@ -1,0 +1,25 @@
+config_id,config_label,image,ground_truth,raw_ocr,prediction,plate_color,exact_match,format_valid,edit_distance,cer_pct,ocr_conf_pct,latency_ms
+raw_no_clahe_no_regex,1. Grayscale (Raw),sample_real_1.jpg,A 1002 ZJ,I D,I D,Putih (Kendaraan Pribadi),0,0,7,100.0,6.8,161.6
+raw_no_clahe_no_regex,1. Grayscale (Raw),sample_real_2.jpg,D 1041 AJH,0 L B,0 L B,Hitam (Kendaraan Pribadi),0,0,7,87.5,19.3,156.0
+raw_no_clahe_no_regex,1. Grayscale (Raw),sample_dinas_merah.jpg,B 1042 PQA,B 1042 PQA 1127,B 1042 PQA 1127,Merah (Kendaraan Dinas),0,0,4,50.0,88.1,256.6
+raw_no_clahe_no_regex,1. Grayscale (Raw),sample_jakarta_putih.jpg,B 2156 TQR,2156,2156,Putih (Kendaraan Pribadi),0,0,4,50.0,100.0,178.6
+raw_no_clahe_no_regex,1. Grayscale (Raw),sample_lampung_hitam.jpg,BE 1234 AB,BE 1234 AB 08 28,BE 1234 AB 08 28,Hitam (Kendaraan Pribadi),0,0,4,50.0,68.6,277.2
+raw_no_clahe_no_regex,1. Grayscale (Raw),sample_ev_biru.jpg,B 1280 EVC,B 1280 EVC 10629,B 1280 EVC 10629,Putih Strip Biru (EV / Listrik),0,0,5,62.5,88.7,285.9
+gray_with_regex,2. Grayscale + Regex RI,sample_real_1.jpg,A 1002 ZJ,I D,I 0,Putih (Kendaraan Pribadi),0,1,6,85.71,6.8,151.1
+gray_with_regex,2. Grayscale + Regex RI,sample_real_2.jpg,D 1041 AJH,0 L B,O 18,Hitam (Kendaraan Pribadi),0,1,7,87.5,19.3,138.8
+gray_with_regex,2. Grayscale + Regex RI,sample_dinas_merah.jpg,B 1042 PQA,B 1042 PQA 1127,B 1042 PQA,Merah (Kendaraan Dinas),1,1,0,0.0,88.1,227.9
+gray_with_regex,2. Grayscale + Regex RI,sample_jakarta_putih.jpg,B 2156 TQR,2156,Z 156,Putih (Kendaraan Pribadi),0,1,5,62.5,100.0,182.2
+gray_with_regex,2. Grayscale + Regex RI,sample_lampung_hitam.jpg,BE 1234 AB,BE 1234 AB 08 28,BE 1234 AB,Hitam (Kendaraan Pribadi),1,1,0,0.0,68.6,274.6
+gray_with_regex,2. Grayscale + Regex RI,sample_ev_biru.jpg,B 1280 EVC,B 1280 EVC 10629,B 1280 EVC,Putih Strip Biru (EV / Listrik),1,1,0,0.0,88.7,269.1
+clahe_no_regex,3. CLAHE + Bilateral (No Regex),sample_real_1.jpg,A 1002 ZJ,D,D,Putih (Kendaraan Pribadi),0,0,7,100.0,24.7,133.8
+clahe_no_regex,3. CLAHE + Bilateral (No Regex),sample_real_2.jpg,D 1041 AJH,0 10414J4,0 10414J4,Hitam (Kendaraan Pribadi),0,0,3,37.5,64.9,140.0
+clahe_no_regex,3. CLAHE + Bilateral (No Regex),sample_dinas_merah.jpg,B 1042 PQA,B 1042 PQA 1127,B 1042 PQA 1127,Merah (Kendaraan Dinas),0,0,4,50.0,91.6,264.6
+clahe_no_regex,3. CLAHE + Bilateral (No Regex),sample_jakarta_putih.jpg,B 2156 TQR,2156,2156,Putih (Kendaraan Pribadi),0,0,4,50.0,98.0,197.4
+clahe_no_regex,3. CLAHE + Bilateral (No Regex),sample_lampung_hitam.jpg,BE 1234 AB,BE 1234 AB 08 28,BE 1234 AB 08 28,Hitam (Kendaraan Pribadi),0,0,4,50.0,52.3,280.9
+clahe_no_regex,3. CLAHE + Bilateral (No Regex),sample_ev_biru.jpg,B 1280 EVC,B 1280 EVC 10629,B 1280 EVC 10629,Putih Strip Biru (EV / Listrik),0,0,5,62.5,89.9,280.6
+full_pipeline,4. Full (CLAHE + Bilateral + Regex RI),sample_real_1.jpg,A 1002 ZJ,D,D,Putih (Kendaraan Pribadi),0,0,7,100.0,24.7,142.7
+full_pipeline,4. Full (CLAHE + Bilateral + Regex RI),sample_real_2.jpg,D 1041 AJH,0 10414J4,O 1041 4J4,Hitam (Kendaraan Pribadi),0,0,3,37.5,64.9,171.8
+full_pipeline,4. Full (CLAHE + Bilateral + Regex RI),sample_dinas_merah.jpg,B 1042 PQA,B 1042 PQA 1127,B 1042 PQA,Merah (Kendaraan Dinas),1,1,0,0.0,91.6,265.9
+full_pipeline,4. Full (CLAHE + Bilateral + Regex RI),sample_jakarta_putih.jpg,B 2156 TQR,2156,Z 156,Putih (Kendaraan Pribadi),0,1,5,62.5,98.0,216.7
+full_pipeline,4. Full (CLAHE + Bilateral + Regex RI),sample_lampung_hitam.jpg,BE 1234 AB,BE 1234 AB 08 28,BE 1234 AB,Hitam (Kendaraan Pribadi),1,1,0,0.0,52.3,340.6
+full_pipeline,4. Full (CLAHE + Bilateral + Regex RI),sample_ev_biru.jpg,B 1280 EVC,B 1280 EVC 10629,B 1280 EVC,Putih Strip Biru (EV / Listrik),1,1,0,0.0,89.9,323.8

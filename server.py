@@ -80,8 +80,30 @@ class ANPREngine:
         if not ocr_res:
             return "", "", "Wilayah Tidak Terdeteksi", 0.0, proc_b64
 
-        # Sort fragments left-to-right, top-to-bottom
-        ocr_res.sort(key=lambda r: (r[0][0][1] // 20, r[0][0][0]))
+        # Sort fragments top-to-bottom by visual row (using vertical center), then left-to-right
+        def _box_center_y(r):
+            return (r[0][0][1] + r[0][2][1]) / 2.0
+
+        def _box_height(r):
+            return max(1.0, abs(r[0][2][1] - r[0][0][1]))
+
+        # Group tokens whose vertical centers are within 45% of the median box height
+        heights = sorted(_box_height(r) for r in ocr_res)
+        row_tol = max(18.0, heights[len(heights) // 2] * 0.45)
+        ocr_res.sort(key=lambda r: _box_center_y(r))
+        rows: list[list] = []
+        for item in ocr_res:
+            cy = _box_center_y(item)
+            if not rows or abs(cy - _box_center_y(rows[-1][0])) > row_tol:
+                rows.append([item])
+            else:
+                rows[-1].append(item)
+        ordered = []
+        for row in rows:
+            row.sort(key=lambda r: r[0][0][0])
+            ordered.extend(row)
+        ocr_res = ordered
+
         texts = [item[1] for item in ocr_res]
         raw_text = " ".join(texts).strip()
         confs = [float(item[2]) for item in ocr_res]
@@ -317,6 +339,7 @@ def list_samples():
         "sample_lampung_hitam.jpg": "Lampung (Hitam)",
         "sample_dinas_merah.jpg": "Dinas (Merah)",
         "sample_bandung_kuning.jpg": "Bandung (Kuning)",
+        "sample_ev_biru.jpg": "Listrik EV (Strip Biru)",
     }
     items = []
     if SAMPLES_DIR.exists():
